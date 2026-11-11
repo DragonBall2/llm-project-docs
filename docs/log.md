@@ -221,3 +221,20 @@ before release, which also caught the skill picking an older scaffold. See [[sca
 for a feature it does not use. 1.13.1 is 1.12.0's behaviour; the diagram work lives on
 the `diagrams` branch and reaches `main` only after it has been used locally. New
 features follow that path from now on (see [[release]]).
+
+## [2026-11-11] usage | 1.12.0 ended the activation drought
+
+Portal CSV 2026-10-13 to 2026-11-11, data through 2026-11-09.
+
+- **Skill invocations: 0 from 10-13 to 10-30, then 93 from 10-31 to 11-09** (about 9 a
+  day). 1.12.0 (grow mode, first-commit offer, `--lite`) was pushed 2026-10-31 17:00 UTC;
+  the first invocation is that day
+- Accounts that ever ran the skill: 22 -> 86, +64 in ten days against 22 in the whole
+  first month. Active 7d 43, 28d 66: Claude Code 55, Cowork 11, claude.ai 2
+- D1 retention 6 of 62 (9.7%); setup is once per repository, so low by nature
+- Installs 574 in 30 days (about 19 a day), cumulative 1,579 by 1,483 accounts.
+  0 uninstalls, 100 disables (113 in the previous window), 0 errors in 240,132 loads
+- Version table: 1.12.0 on 610 accounts, no 1.13.x yet, so the 1.13.0 re-copy notice
+  probably reached few or none
+- Not in the CSV: lite vs full, offer-started vs user-started, whether wikis stay
+  maintained. GitHub: 0 issues, 0 stars, 0 forks, so no direct feedback yet
