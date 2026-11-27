@@ -7,7 +7,7 @@ sources:
   - code: tests/test_roundtrip.py
   - code: tests/scenarios.py
   - code: tools/wiki_health.py
-verified_at: a7ea889
+verified_at: 4c9668c
 ---
 
 # Testing
@@ -80,7 +80,7 @@ it, from git history alone (not shipped in the plugin). For each commit after se
 changed code a page cites, it checks whether that page was touched, and its
 `verified_at` moved, within the next 10 commits; it also counts page body edits that left
 `verified_at` behind, pages and `> ⚠️` traps at setup and now, and the linter's verdict.
-Results go in [[log]] with the date.
+Results go in `docs/log.md` with the date.
 
 > ⚠️ Sources come from the pages as they are now. A page that cites a whole directory
 > counts once per commit touching it, so a few broad pages can dominate the totals; read
