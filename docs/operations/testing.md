@@ -2,10 +2,11 @@
 title: One test file, and how to know it would catch a break
 type: operation
 created: 2026-09-24
-updated: 2026-11-01
+updated: 2026-11-27
 sources:
   - code: tests/test_roundtrip.py
   - code: tests/scenarios.py
+  - code: tools/wiki_health.py
 verified_at: a7ea889
 ---
 
@@ -71,3 +72,16 @@ and it was deleted.
 > ⚠️ When changing a history walk in [[lint]], compare stale and unverified counts against
 > the previous implementation on a real repository with non-ASCII page names. The test
 > repo is ASCII-only and cannot see the `core.quotepath` regression.
+
+## Is a real wiki following the code?
+
+The suites test the plugin; `tools/wiki_health.py <repo>` measures a repository that uses
+it, from git history alone (not shipped in the plugin). For each commit after setup that
+changed code a page cites, it checks whether that page was touched, and its
+`verified_at` moved, within the next 10 commits; it also counts page body edits that left
+`verified_at` behind, pages and `> ⚠️` traps at setup and now, and the linter's verdict.
+Results go in [[log]] with the date.
+
+> ⚠️ Sources come from the pages as they are now. A page that cites a whole directory
+> counts once per commit touching it, so a few broad pages can dominate the totals; read
+> the by-month rows, not only the overall rate.

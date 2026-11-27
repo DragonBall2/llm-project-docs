@@ -238,3 +238,21 @@ Portal CSV 2026-10-13 to 2026-11-11, data through 2026-11-09.
   probably reached few or none
 - Not in the CSV: lite vs full, offer-started vs user-started, whether wikis stay
   maintained. GitHub: 0 issues, 0 stars, 0 forks, so no direct feedback yet
+
+## [2026-11-27] measure | does a wiki follow the code? `tools/wiki_health.py`
+
+From git history only. Page touched / `verified_at` moved within 10 commits of a code
+change it cites:
+
+| | 2026-08 | 2026-09 | 2026-10 | 2026-11 |
+|---|---|---|---|---|
+| gwiroman touched | 50% | 61% | 25% | 72% |
+| gwiroman stamped | 46% | 45% | 19% | 72% |
+| this repo stamped | | 98% | 100% | 100% |
+
+- gwiroman (1,184 commits since setup 2026-08-16): pages 27 -> 35, ⚠️ traps 20 -> 218,
+  body edits that left `verified_at` 37%, now 18 stale / 20 unverified
+- October is the low point (1,776 events, many from broad directory sources); November
+  follows 1.9.0-1.11.0 (name unstamped edits, user-visible notice, drift notice)
+- This repo is maintained by the author's agent with the release rule; it is the
+  ceiling, not evidence for other users
