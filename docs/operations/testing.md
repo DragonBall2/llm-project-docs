@@ -7,7 +7,7 @@ sources:
   - code: tests/test_roundtrip.py
   - code: tests/scenarios.py
   - code: tools/wiki_health.py
-verified_at: 4c9668c
+verified_at: 61b6f78
 ---
 
 # Testing
@@ -51,7 +51,7 @@ once-per-session marker files the test creates in the temp dir.
 ## Scenarios
 
 `tests/scenarios.py` drives the hooks exactly as Claude Code does, on throwaway
-repositories, through 80 cases: aliased, scripted, amended, reverted, cherry-picked,
+repositories, through 84 cases: aliased, scripted, amended, reverted, cherry-picked,
 rebased and merge commits; a commit someone else made; stash, checkout, pull; Korean
 paths and paths with spaces; ⚠️ in code fences, mid-sentence and in very long traps; 300-page wikis and
 2,000-commit histories; doc-site repositories; declared release commands and code commits piling up in a
