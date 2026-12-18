@@ -291,6 +291,13 @@ def release_and_drift():
     record(A, "second declared pattern", "/docs-sync is due" in ctx, "", ms, ctx)
     ctx, ms, rc = bash(r, "docker compose ps")
     record(A, "similar but undeclared command", ctx == "", "", ms, ctx)
+    for name, c2 in (("commit message names the release command", 'git commit -qm "docs: fastlane upload notes" --allow-empty'),
+                     ("heredoc body names it", "git commit -q --allow-empty -F - <<'EOF'\nrelease-commands: fastlane|docker\nEOF"),
+                     ("echo names it", 'echo "run fastlane beta later"')):
+        ctx, ms, rc = bash(r, c2)
+        record(A, name, "release or deploy" not in ctx, "text the command carries is not a command that ran", ms, ctx)
+    ctx, ms, rc = bash(r, 'ssh oracle "cd app && docker compose -f x.yml up -d"')
+    record(A, "deploy inside an ssh string still counts", "/docs-sync is due" in ctx, "", ms, ctx)
     plain = new_repo("m-norel")
     ctx, ms, rc = bash(plain, "bundle exec fastlane beta")
     record(A, "release-commands left empty", ctx == "", "nothing declared, nothing said", ms, ctx)

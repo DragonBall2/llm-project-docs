@@ -125,6 +125,11 @@ code is touched, and usually it is not, so the ⚠️ lines come to the edit ins
 > ⚠️ `${CLAUDE_PLUGIN_ROOT}` is fine in the hooks manifest. It is exported to hook processes.
 > It is **not** exported to commands the agent runs via Bash; see [[vendored-linter]].
 
+> ⚠️ The release pattern is searched in the command with heredoc bodies, `-m` messages
+> and echo text removed (`ran()`), not in the raw string. gwiroman committed the
+> `release-commands:` line itself with a heredoc and was told a release had just run.
+> Other quoted text must stay: `ssh host "docker compose up"` is a real deploy.
+
 ## Seen live
 
 The edit hook and the commit hook both fired in a real session on 2026-09-24, in this

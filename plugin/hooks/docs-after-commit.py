@@ -220,6 +220,20 @@ def release_pattern(root: Path):
     return None
 
 
+def ran(cmd: str) -> str:
+    """The command without the text it only carries: heredoc bodies and -m messages.
+
+    The release pattern used to be searched in the whole string, so a commit whose
+    message (or heredoc) mentioned `fastlane upload_production` was reported as a
+    release. Other quoted text stays: `ssh host "docker compose up"` is a real deploy.
+    """
+    cmd = re.sub(r"<<-?\s*(['\"]?)(\w+)\1.*?^\s*\2\s*$", "", cmd, flags=re.S | re.M)
+    # ponytail: only -m/--message and echo/printf text is dropped; a pattern inside
+    # `grep fastlane file` still matches. Tokenise per command if that shows up.
+    cmd = re.sub(r"(?:-[a-zA-Z]*m|--message)[ =]*(\"(?:[^\"\\]|\\.)*\"|'[^']*')", "-m", cmd)
+    return re.sub(r"\b(?:echo|printf)\s+(\"(?:[^\"\\]|\\.)*\"|'[^']*')", "echo", cmd)
+
+
 OFFER = ("docs: this repository has no docs wiki. Once, at the end of your reply, ask the user "
          "in one line whether to start one that grows as you work: a skeleton now (seconds; "
          "files under docs/ and .claude/, nothing committed without asking), then a short page "
@@ -380,7 +394,7 @@ def main() -> int:
 
     # 2. A release or deploy: no HEAD moves, but it is exactly when /docs-sync is due.
     rel = release_pattern(root)
-    if rel and rel.search(cmd):
+    if rel and rel.search(ran(cmd)):
         parts.append(f"docs: `{cmd[:80]}` matches release-commands in docs/CLAUDE.md, so a "
                      "release or deploy just ran. This is when /docs-sync is due: it reads "
                      "only the code that changed since each page was checked.")
