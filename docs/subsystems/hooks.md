@@ -2,7 +2,7 @@
 title: Three hooks: what each one sees and why they stay separate
 type: subsystem
 created: 2026-09-24
-updated: 2026-11-01
+updated: 2026-12-30
 sources:
   - code: plugin/hooks/
 verified_at: a7ea889
@@ -131,8 +131,8 @@ The edit hook and the commit hook both fired in a real session on 2026-09-24, in
 repository. The first edit-hook run showed each trap cut off mid-sentence: pages wrap
 prose at about 90 columns, and the hook took the ⚠️ line alone. It now joins the
 continuation lines until a blank line, a new bullet, a heading, or a change of blockquote
-marker. The SessionStart hook has not been watched yet; the linter here runs in well under
-its 30 s budget.
+marker. The SessionStart hook was seen the same day, naming a page one commit behind, and
+its setup hint on 2026-10-03; the linter here runs in well under its 30 s budget.
 
 > ⚠️ A restarted Claude Code session keeps its `session_id`, so the once-per-file guard
 > still suppresses traps shown before the restart. To re-probe the edit hook, delete the

@@ -2,7 +2,7 @@
 title: scaffold.py: what the setup writes into a target repo
 type: subsystem
 created: 2026-09-24
-updated: 2026-11-01
+updated: 2026-12-30
 sources:
   - code: plugin/scripts/scaffold.py
   - code: plugin/skills/project-docs-setup/SKILL.md
@@ -147,5 +147,6 @@ to split. Step 0 of the setup skill now stops on an existing
 
 Installing the plugin only makes `/project-docs-setup` available and arms the hooks. The
 scaffold runs when a user invokes it in a repository. In a repository that was never set
-up, every hook sees no `docs/` and stays silent, so nothing currently tells a user that
-setup is missing. Known gap, see [[hooks]].
+up, the hooks have no pages to talk about, with two exceptions, each once per repository:
+the setup hint at session start (1.4.0) and the offer at the agent's first commit
+(1.12.0). See [[hooks]].

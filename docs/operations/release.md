@@ -2,7 +2,7 @@
 title: Releasing a version and getting it into the running plugin
 type: operation
 created: 2026-09-24
-updated: 2026-11-07
+updated: 2026-12-30
 sources:
   - code: .claude-plugin/marketplace.json
   - code: plugin/.claude-plugin/plugin.json
@@ -17,8 +17,8 @@ it has been pushed and the plugin updated. This is the sequence that actually wo
 
 ## Features go through a branch first
 
-A push to `main` is a release: the official directory picks it up within minutes. So a
-new feature is built on a branch, run with `claude --plugin-dir <repo>/plugin` in real
+A push to `main` is a release for everyone who installed from the GitHub marketplace; the
+official directory no longer takes new versions (see below). So a new feature is built on a branch, run with `claude --plugin-dir <repo>/plugin` in real
 projects for a while, and merged only when the user says so. Fixes can go straight to
 `main` after the suites.
 
@@ -61,18 +61,24 @@ CI runs both in a `validate` job on every push.
 
 Submitted 2026-09-30 from a personal claude.ai account, listed on Claude Code only (hooks
 do not run in the apps). Auto-publish is on and a GitHub push webhook tells the directory
-about every push to `main`, so **a push to main is a release within minutes**. Run the
-round trip and the strict validator before pushing, not after.
+about every push to `main`. Run the round trip and the strict validator before pushing,
+not after.
+
+> ⚠️ Since 2026-11-06 a push to `main` does **not** reach directory users. The directory
+> refuses any version with hooks or scripts unless the publisher is a Verified
+> organization, and this one is not. 1.13.0 and 1.13.1 were refused; directory users stay
+> on 1.12.0 (`f773bd2`). Installs from the GitHub marketplace still update.
 
 > ⚠️ The listing's links are not edited in the portal; it reads them from `plugin/.claude-plugin/plugin.json`:
 > `homepage`, `repository`, `license`, `documentationUrl`, `supportUrl`,
 > `privacyPolicyUrl`. The portal cannot render `icon.svg` either (it shows the first
-> letter), so a 1024px PNG from `assets/icon-1024.png` was uploaded there by hand and
-> went through its own review.
+> letter), so a 1024px PNG from `assets/icon-1024.png` was uploaded there by hand. It was
+> not reviewed in time and the portal deleted it (seen 2026-10-07, "Expired"), so the
+> letter stays until it is uploaded again and approved.
 
-> ⚠️ The hooks run Python, so the directory's validator cannot follow them and every
-> version is held for a human policy review. Wrapping them in shell scripts would not
-> change that: a file a script runs in turn is not followed either.
+The first version was held for a human policy review because the hooks run Python, which
+the validator cannot follow. Later versions, such as 1.8.0, were published by the scan
+alone, until the policy above.
 
 Check: `~/.claude/plugins/cache/llm-project-docs/llm-project-docs/<version>/hooks/` holds
 the files you expect. Hooks load at session start, so restart after updating.
