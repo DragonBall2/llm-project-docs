@@ -16,7 +16,7 @@ is nothing specific to say.
 
 | Event | Script | Sees | Says |
 |---|---|---|---|
-| SessionStart (`startup\|resume`) | docs-notice.py | everything the other two cannot | stale and problem pages, furthest behind first; an outdated linter copy; once per repo without a wiki, the setup hint |
+| SessionStart (`startup\|resume\|compact\|clear`) | docs-notice.py | everything the other two cannot | stale and problem pages, furthest behind first; an outdated linter copy; once per repo without a wiki, the setup hint |
 | PreToolUse + PostToolUse on Bash | docs-after-commit.py | commits **this Bash call** made | pages whose sources are in that commit, new files no page covers, and what to check |
 | PreToolUse `Edit\|Write\|MultiEdit` | docs-before-edit.py | the file about to change | the ⚠️ paragraphs of pages covering that file |
 
