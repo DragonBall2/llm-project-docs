@@ -2,7 +2,7 @@
 title: lint.py: two history walks and the traps around them
 type: subsystem
 created: 2026-09-24
-updated: 2026-10-26
+updated: 2026-12-30
 sources:
   - code: plugin/scripts/lint.py
 verified_at: a7ea889
@@ -61,6 +61,13 @@ the count matters more than the work.
 `code:` values are read to the end of the line, quotes and a trailing `# comment` dropped,
 so a path with a space works (`LINT_VERSION` 3). The commit hook parses them the same
 way.
+
+> ⚠️ Cite the files a page describes, not a whole folder or a file every release touches
+> (a version manifest). Each unrelated commit there makes the page stale, and false stale
+> hides the real kind. In gwiroman three pages cited `pubspec.yaml`, which 63 version-only
+> commits touched; six pages were narrowed on 2026-12-16. It was not the only cause: 31
+> pages also held real changes nobody had reflected. The linter does not warn about broad
+> sources.
 
 ## Output
 

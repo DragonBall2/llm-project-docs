@@ -2,7 +2,7 @@
 title: One test file, and how to know it would catch a break
 type: operation
 created: 2026-09-24
-updated: 2026-11-27
+updated: 2026-12-30
 sources:
   - code: tests/test_roundtrip.py
   - code: tests/scenarios.py
@@ -57,6 +57,22 @@ paths and paths with spaces; ⚠️ in code fences, mid-sentence and in very lon
 2,000-commit histories; doc-site repositories; declared release commands and code commits piling up in a
 long-lived session; the first-commit offer, grow-mode notices and `--uncovered`. Each row prints latency and message size,
 since the hooks run on every Bash call and every edit. About 15 seconds.
+
+## Real setup runs: local, when needed, not in CI
+
+The two suites call the scripts and hooks directly, so they cannot see what an agent reads.
+Only a real `/project-docs-setup` run with `claude --plugin-dir <repo>/plugin` showed that
+the procedure had never been loaded from 1.3.2 to 1.7.0 ([[scaffold]]). Such a run on a
+small sample repository costs about $0.5 and 1-1.5 minutes.
+
+Decided 2026-10-05: these runs stay out of CI and are done locally when needed. In CI they
+would cost money on every trigger, need an API key in a public repository's secrets, and
+vary from run to run.
+
+> ⚠️ After changing `plugin/skills/project-docs-setup/SKILL.md`, do a real setup run before
+> pushing; no suite covers it. Check only what does not vary: the report ends with the
+> issue link, at least one `> ⚠️` trap was written, an existing `SPEC.md` is intact, the
+> linter passes, and nothing was committed without asking.
 
 ## Mutation checks
 

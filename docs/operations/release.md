@@ -18,9 +18,9 @@ it has been pushed and the plugin updated. This is the sequence that actually wo
 ## Features go through a branch first
 
 A push to `main` is a release for everyone who installed from the GitHub marketplace; the
-official directory no longer takes new versions (see below). So a new feature is built on a branch, run with `claude --plugin-dir <repo>/plugin` in real
-projects for a while, and merged only when the user says so. Fixes can go straight to
-`main` after the suites.
+official directory no longer takes new versions (see below). So a new feature is built on
+a branch, run with `claude --plugin-dir <repo>/plugin` in real projects for a while, and
+merged only when the user says so. Fixes can go straight to `main` after the suites.
 
 > ⚠️ Before bumping `LINT_VERSION`, ask who the session hook will tell to re-copy and
 > what they gain. 1.13.0 bumped it for diagrams and told every existing wiki to re-copy
@@ -69,6 +69,10 @@ not after.
 > organization, and this one is not. 1.13.0 and 1.13.1 were refused; directory users stay
 > on 1.12.0 (`f773bd2`). Installs from the GitHub marketplace still update.
 
+There is no separate directory edition without hooks: the hooks are what keeps the pages
+current, so an edition without them would drop the point of the plugin. Nor are scripts
+to be moved into Markdown for the agent to recreate; that evades the policy.
+
 > ⚠️ The listing's links are not edited in the portal; it reads them from `plugin/.claude-plugin/plugin.json`:
 > `homepage`, `repository`, `license`, `documentationUrl`, `supportUrl`,
 > `privacyPolicyUrl`. The portal cannot render `icon.svg` either (it shows the first
@@ -82,6 +86,17 @@ alone, until the policy above.
 
 Check: `~/.claude/plugins/cache/llm-project-docs/llm-project-docs/<version>/hooks/` holds
 the files you expect. Hooks load at session start, so restart after updating.
+
+### Reading the usage numbers
+
+- "Active accounts" counts accounts that **invoked a skill**, in practice those that ran
+  setup. Hooks firing are not counted, and setup runs once per repository, so a wiki in
+  daily use can show no activity. Read it as setups started, not as users
+- An install made on claude.ai syncs to that account's Claude Code. Do not conclude that
+  those installers have no git repository; that was assumed once (2026-10-03) and wrong
+- Installs from the GitHub marketplace, the author's own included, are not in the export
+
+The numbers themselves go in `docs/log.md`. Why there is nothing finer: [[no-telemetry]].
 
 ## Identifier change in 1.2.0
 

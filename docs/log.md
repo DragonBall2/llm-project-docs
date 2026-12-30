@@ -256,3 +256,14 @@ change it cites:
   follows 1.9.0-1.11.0 (name unstamped edits, user-visible notice, drift notice)
 - This repo is maintained by the author's agent with the release rule; it is the
   ceiling, not evidence for other users
+
+## [2026-12-30] usage | the 1.12.0 jump settled in November
+
+Portal CSV 2026-10-29 to 2026-11-27, data through 2026-11-25.
+
+- Skill invocations per week: 67, 60, 43, then 21 in the last 5 days (about 4 a day).
+  Likely the backlog of already-installed accounts being used up (unverified)
+- Accounts that ever ran the skill: 86 -> 139. Active 7d 27 (was 43), 28d 119
+- Installs 643 in 30 days (about 21 a day), cumulative 1,915 by 1,820 accounts.
+  0 uninstalls, 130 disables, 0 errors in 228,224 loads
+- Only 1.12.0 in the version table: the directory refused 1.13.x (see [[release]])

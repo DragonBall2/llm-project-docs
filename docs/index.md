@@ -38,6 +38,7 @@ About to touch the linter: [[lint]] then [[testing]]. About to ship: [[release]]
 
 - [[vendored-linter]] -- why the linter is copied, why `CLAUDE_PLUGIN_ROOT` cannot replace it
 - [[hooks-never-fix]] -- point, never edit, never fail, silent when clean
+- [[no-telemetry]] -- why the plugin does not report its own usage
 
 ## operations
 
