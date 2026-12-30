@@ -95,7 +95,7 @@ def bash_call(repo: Path, command: str = "git add -A && git commit -qm x && git 
     _calls[0] += 1
     base = {"cwd": str(repo), "tool_name": "Bash", "session_id": session,
             "tool_use_id": f"toolu_t{os.getpid()}_{_calls[0]}", "tool_input": {"command": command}}
-    env = {**os.environ, "CLAUDE_PLUGIN_DATA": str(DATA)}
+    env = {**os.environ, "CLAUDE_PLUGIN_DATA": str(DATA), "TMPDIR": str(DATA)}
     r = subprocess.run([sys.executable, str(COMMIT_HOOK)], capture_output=True, text=True, cwd=repo, env=env,
                        input=_json_mod.dumps({**base, "hook_event_name": "PreToolUse"}))
     assert r.returncode == 0 and r.stdout.strip() == "", "the before-side records and says nothing"
@@ -290,8 +290,12 @@ def main() -> int:
                          action=lambda: git(repo, "merge", "-q", "--ff-only", "older")) == "", \
             "moving HEAD to an existing commit is not this call's change"
         # a pull: what it brings was written elsewhere
+        git(repo, "checkout", "-qb", "teammate")
         (repo / "src" / "app.py").write_text("def hello():\n    return 5\n", encoding="utf-8")
-        assert bash_call(repo, "git pull", action=commit_all("pulled")) == "", \
+        commit_all("pulled")()
+        git(repo, "checkout", "-q", "main")
+        assert bash_call(repo, "git pull --ff-only . teammate",
+                         action=lambda: git(repo, "pull", "-q", "--ff-only", ".", "teammate")) == "", \
             "a pull is reported by the session hook, not as this call's change"
 
         # --- unverified: sha moved with no body change (silent bump) ---------

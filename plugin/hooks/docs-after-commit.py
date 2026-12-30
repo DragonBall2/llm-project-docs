@@ -11,12 +11,16 @@ broke on real use:
   - "HEAD is under 10 minutes old" (1.5.0) reported a commit a human typed in a
     terminal, or another session made, as "what you just did" to an agent with no
     context for it
-A `git pull` is skipped: what it brings was written elsewhere, and the session hook
-reports it next time. A checkout or reset that moves HEAD to an older commit is skipped
-by the committer-time check.
+  - "the command contains `git pull`, so skip it" (1.6.0 to 1.13.1) silenced every agent
+    that chains pull, commit and push; in the author's own project that was all 30
+    commit calls of two weeks
+What a pull brings is still skipped, commit by commit, using the reflog: it was written
+elsewhere, and the session hook reports it next time. A checkout or reset that moves
+HEAD to an older commit is skipped by the committer-time check. A call that makes
+several commits is reported as a whole, not by its last commit alone.
 
 Works out which wiki pages point at the files
-in that commit and hands the list back through `additionalContext`, so the agent --
+in those commits and hands the list back through `additionalContext`, so the agent --
 which just made the change and knows why -- can update those pages in the same turn.
 
 This is the moment the documentation is cheapest to get right. Later, `/docs-sync`
@@ -52,7 +56,7 @@ import time
 from pathlib import Path
 
 PULL_RE = re.compile(r"\bgit\b[^|;&\n]*\bpull\b")
-# A commit this call made has a committer time no earlier than the record (whole seconds).
+GIT_RE = re.compile(r"(?<![\w./-])(?:git|gh)\s")
 NOT_NEWS = re.compile(r"(^|/)(docs|\.claude|tests?|__tests__|spec)/|(^|/)\.|(^|/)CLAUDE\.md$"
                       r"|(^|/)test_[^/]*$|[._]test\.|\.spec\.|\.lock$|-lock\.(json|yaml)$")
 
@@ -93,14 +97,67 @@ def pages_for(root: Path, changed: list[str]) -> list[tuple[str, list[str]]]:
     return out
 
 
-def changed(root: Path, only_added: bool = False) -> list[str]:
-    """Files HEAD changed against its first parent, so a merge reports what it brought."""
+def changed(root: Path, only_added: bool = False, rev: str = "HEAD") -> list[str]:
+    """Files a commit changed against its first parent, so a merge reports what it brought."""
     flt = ["--diff-filter=A"] if only_added else []
-    if git(root, "rev-parse", "-q", "--verify", "HEAD^1"):
-        out = git(root, "diff", "--name-only", "-z", *flt, "HEAD^1", "HEAD")
+    if git(root, "rev-parse", "-q", "--verify", f"{rev}^1"):
+        out = git(root, "diff", "--name-only", "-z", *flt, f"{rev}^1", rev)
     else:
-        out = git(root, "show", "--name-only", "--pretty=format:", "-z", *flt, "HEAD")
+        out = git(root, "show", "--name-only", "--pretty=format:", "-z", *flt, rev)
     return [f for f in out.split("\0") if f]
+
+
+MADE_RE = re.compile(r"(commit|cherry-pick|revert|merge|am)\b")
+MAX_COMMITS = 20  # ponytail: a call making more is reported by its newest 20
+
+
+def commits_made(root: Path, before: str, started: int, cmd: str) -> list[str]:
+    """Commits this call made, oldest first.
+
+    The reflog says how HEAD got to each commit, so what a pull brought (`pull ...:`) is
+    told apart from what was committed in the same command. Every entry must also be a
+    commit no older than the call, which leaves out a fast-forward to older work.
+    """
+    pulled = bool(PULL_RE.search(cmd))
+    out = []
+    log = git(root, "reflog", "show", "--date=unix", "-n", "200", "--format=%H%x09%ct%x09%gd%x09%gs", "HEAD")
+    for line in log.splitlines():
+        sha, ct, when, how = (line.split("\t", 3) + ["", "", ""])[:4]
+        m = re.search(r"@\{(\d+)", when)
+        if sha == before or not m or int(m.group(1)) < started:
+            break
+        if not MADE_RE.match(how) or not ct.isdigit() or int(ct) < started:
+            continue
+        if pulled and how.startswith("commit (merge)"):
+            continue  # finishing the pull's own merge: its files were written elsewhere
+        out.append(sha)
+    if out:
+        return out[:MAX_COMMITS][::-1]
+    if pulled:
+        return []
+    # A rebase, `gh pr merge`, or a repository that keeps no reflog.
+    ct = git(root, "log", "-1", "--format=%ct", "HEAD")
+    return ["HEAD"] if ct.isdigit() and int(ct) >= started else []
+
+
+def git_marker(root: Path) -> Path:
+    return Path(tempfile.gettempdir()) / f"docs-git-{_key(root)}"
+
+
+def someone_elses(root: Path, started: float) -> bool:
+    """For a command that runs no git itself: was another session's git call under way?
+
+    Two sessions can share a checkout. A long test command in one was handed the commits
+    the other made meanwhile, with no context for them. A lone `make release` still counts.
+    """
+    # ponytail: one marker per repository, last git call wins; a call that never reached
+    # PostToolUse looks under way for an hour.
+    f = git_marker(root)
+    try:
+        at = f.stat().st_mtime
+        return at >= started or (f.read_text() == "running" and time.time() - at < 3600)
+    except Exception:
+        return False
 
 
 def record(payload: dict) -> Path:
@@ -111,7 +168,7 @@ def record(payload: dict) -> Path:
 META = re.compile(r"(^|/)(index|log|CLAUDE)\.md$")
 
 
-def edited_unverified(root: Path, files: list[str]) -> list[str]:
+def edited_unverified(root: Path, files: list[str], rev: str) -> list[str]:
     """Pages this commit edited without moving `verified_at`.
 
     In the author's own project, 67 of 92 commits that touched a page changed its
@@ -124,12 +181,11 @@ def edited_unverified(root: Path, files: list[str]) -> list[str]:
              and "/raw/" not in f and not META.search(f)]
     if not pages:
         return []
-    parent = "HEAD^1" if git(root, "rev-parse", "-q", "--verify", "HEAD^1") else None
-    if not parent:
+    if not git(root, "rev-parse", "-q", "--verify", f"{rev}^1"):
         return []
     out = []
     for f in pages:
-        diff = git(root, "-c", "core.quotepath=false", "diff", "--unified=0", parent, "HEAD", "--", f)
+        diff = git(root, "-c", "core.quotepath=false", "diff", "--unified=0", f"{rev}^1", rev, "--", f)
         changed_lines = [l for l in diff.splitlines()
                          if l[:1] in "+-" and not l.startswith(("+++", "---"))]
         moved = any(re.match(r"^\+\s*verified_at:", l) for l in changed_lines)
@@ -280,18 +336,47 @@ def offer_due(root: Path) -> bool:
 GROW_RE = re.compile(r"^docs-mode:\s*grow\s*$", re.M)
 
 
-def commit_parts(root: Path, sha: str) -> list[str]:
-    """What to tell the agent about a commit this call made."""
-    files = changed(root)
+def stamped(root: Path, rev: str) -> set[str]:
+    """Pages whose `verified_at` a commit moved."""
+    out, cur = set(), None
+    for l in git(root, "-c", "core.quotepath=false", "show", "--first-parent", "-m", "--unified=0",
+                 "--format=", rev, "--", "docs").splitlines():
+        if l.startswith("+++ "):
+            cur = Path(l[4:].strip().strip('"')).stem
+        elif cur and re.match(r"^\+\s*verified_at:", l):
+            out.add(cur)
+    return out
+
+
+def commit_parts(root: Path, revs: list[str]) -> list[str]:
+    """What to tell the agent about the commits this call made, oldest first."""
+    found: dict[str, set[str]] = {}   # page -> its changed files
+    left: set[str] = set()            # pages edited without moving verified_at
+    files: list[str] = []
+    added: list[str] = []
+    covered: set[str] = set()
+    for rev in revs:
+        fs = changed(root, rev=rev)
+        files += [f for f in fs if f not in files]
+        added += [f for f in changed(root, only_added=True, rev=rev) if f not in added]
+        if any(f.startswith("docs/") for f in fs):
+            done = stamped(root, rev)  # checked after the earlier commits: settled
+            found = {p: v for p, v in found.items() if p not in done}
+            left -= done
+            left |= set(edited_unverified(root, fs, rev))
+        for name, hit in pages_for(root, fs):
+            found.setdefault(name, set()).update(hit)
+            covered.update(hit)
     if not files:
         return []
+    head = git(root, "rev-parse", "--short", "HEAD")
+    names = [head if v == "HEAD" else git(root, "rev-parse", "--short", v) for v in revs]
+    sha = head  # not names[-1]: a pull --rebase after the commit gives it a new sha
+    what = f"commit {names[0]}" if len(names) == 1 else "commits " + ", ".join(names)
 
-    hits = pages_for(root, files)
-    covered = {f for _, fs in hits for f in fs}
-    new = [f for f in changed(root, only_added=True)
-           if f not in covered and not NOT_NEWS.search(f) and not pages_for(root, [f])]
-
-    edited = edited_unverified(root, files)
+    hits = [(n, sorted(fs)) for n, fs in sorted(found.items())]
+    new = [f for f in added if f not in covered and not NOT_NEWS.search(f)]
+    edited = sorted(left)
 
     if not hits and not new and not edited and not GROW_RE.search(
             (root / "docs" / "CLAUDE.md").read_text(encoding="utf-8", errors="replace")
@@ -304,7 +389,7 @@ def commit_parts(root: Path, sha: str) -> list[str]:
                  + (f" (+{len(fs) - 4})" if len(fs) > 4 else "")
                  for name, fs in hits]
         parts.append(
-            f"docs: commit {sha} changed code that {len(hits)} docs page(s) describe.\n"
+            f"docs: {what} changed code that {len(hits)} docs page(s) describe.\n"
             + "\n".join(lines)
             + "\n\nWhile the change is still fresh, check each page against what you just did:\n"
               "  - prose still correct -> move `verified_at` to " + sha + "\n"
@@ -321,11 +406,10 @@ def commit_parts(root: Path, sha: str) -> list[str]:
     except Exception:
         pass
     if grow:
-        bare = [f for f in files if f not in covered and not NOT_NEWS.search(f)
-                and not pages_for(root, [f])]
+        bare = [f for f in files if f not in covered and not NOT_NEWS.search(f)]
         if bare:
             parts.append(
-                f"docs: commit {sha} touched {len(bare)} file(s) no page covers yet: "
+                f"docs: {what} touched {len(bare)} file(s) no page covers yet: "
                 + ", ".join(f[:70] for f in bare[:5]) + (f" (+{len(bare) - 5})" if len(bare) > 5 else "")
                 + "\nThis wiki grows as you work: when this task is done, add a short page for "
                   "what you learned there, or extend the nearest page, with any traps as "
@@ -333,14 +417,14 @@ def commit_parts(root: Path, sha: str) -> list[str]:
         new = []  # covered by the line above
     if new:
         parts.append(
-            f"docs: commit {sha} added {len(new)} file(s) no page describes: "
+            f"docs: {what} added {len(new)} file(s) no page describes: "
             + ", ".join(f[:70] for f in new[:5]) + (f" (+{len(new) - 5})" if len(new) > 5 else "")
             + "\nIf they add a feature, a subsystem or anything someone will need to find, "
               "give them a page or add them to an existing page's `sources`. If they are "
               "incidental, leave it.")
     if edited:
         parts.append(
-            f"docs: commit {sha} edited {len(edited)} page(s) without moving `verified_at`: "
+            f"docs: {what} edited {len(edited)} page(s) without moving `verified_at`: "
             + ", ".join(f"[[{n}]]" for n in edited[:6]) + (f" (+{len(edited) - 6})" if len(edited) > 6 else "")
             + f"\nIf you read a page against the code it points at, move its `verified_at` to {sha}: "
               "that is what takes it off the stale list. If you only added a fact without "
@@ -362,30 +446,35 @@ def main() -> int:
     root, head = Path(out[0]), out[1]
     wiki = (root / "docs" / "CLAUDE.md").exists()
 
+    cmd = (payload.get("tool_input") or {}).get("command") or ""
+    own_git = bool(GIT_RE.search(cmd))
     rec = record(payload)
     if payload.get("hook_event_name") == "PreToolUse":
-        rec.write_text(f"{head} {int(time.time())}\n", encoding="utf-8")
+        rec.write_text(f"{head} {time.time()}\n", encoding="utf-8")
+        if own_git:
+            git_marker(root).write_text("running", encoding="utf-8")
         return 0
 
-    cmd = (payload.get("tool_input") or {}).get("command") or ""
     parts: list[str] = []   # for the agent
     user: list[str] = []    # for the person
-    made = False
 
-    # 1. Did this call move HEAD to a commit it made?
+    # 1. Did this call make commits?
     try:
         before, started = rec.read_text(encoding="utf-8").split()
         rec.unlink()
     except Exception:
         before = started = None  # no record of HEAD before the call: do not guess
-    if before and head != before and not PULL_RE.search(cmd):
-        ct = git(root, "log", "-1", "--format=%ct", "HEAD")
-        if ct.isdigit() and int(ct) >= int(started):  # else: checkout, reset, fast-forward
-            made = True
-            if wiki:
-                parts += commit_parts(root, git(root, "rev-parse", "--short", "HEAD"))
-            elif offer_due(root):
-                parts.append(OFFER)
+    if before and head != before and (own_git or not someone_elses(root, float(started))):
+        made = commits_made(root, before, int(float(started)), cmd)
+        if made and wiki:
+            parts += commit_parts(root, made)
+        elif made and offer_due(root):
+            parts.append(OFFER)
+    if own_git:
+        try:
+            git_marker(root).write_text("done", encoding="utf-8")
+        except Exception:
+            pass
     if not wiki:
         if parts:
             json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse",

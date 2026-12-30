@@ -18,7 +18,9 @@ llm-project-docs runs entirely on your machine. It collects nothing and sends no
   are not overwritten.
 - Two small marker files in the system temp directory, named after the session id, so a
   hook does not repeat the same notice within one session. They hold a file path or a
-  commit hash and nothing else.
+  commit hash and nothing else. A third, named after a hash of the repository path, holds
+  one word: whether a git command is running there, so that two sessions sharing a
+  checkout are not told about each other's commits.
 - Four small files in the plugin's own data directory (`~/.claude/plugins/data/...`):
   which repositories have been shown the one-time setup hint, which have been offered a
   growing wiki at the first commit, the last stale-pages count
