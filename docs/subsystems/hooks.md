@@ -2,10 +2,10 @@
 title: Three hooks: what each one sees and why they stay separate
 type: subsystem
 created: 2026-09-24
-updated: 2026-11-01
+updated: 2026-12-30
 sources:
   - code: plugin/hooks/
-verified_at: 61b6f78
+verified_at: b0f7067
 ---
 
 # Hooks
@@ -83,12 +83,25 @@ code is touched, and usually it is not, so the ⚠️ lines come to the edit ins
   Seen live 2026-10-03 on v2.1.288: the user sees `SessionStart:startup says: <message>`
   under the session banner, and the agent did not act on it
 - The commit hook runs on both sides of every Bash call. Before, it records HEAD (keyed by
-  `tool_use_id`); after, it speaks only if that call moved HEAD to a commit made during it
-  (committer time not older than the record). Each earlier rule broke on real use: an
+  `tool_use_id`); after, it reports every commit that call made: reflog entries since the
+  record whose action is a commit, merge, cherry-pick or revert, and whose committer time
+  is not older than the record. Each earlier rule broke on real use: an
   `if:` pattern missed chained commands, the word "commit" missed merges and
   cherry-picks, and "HEAD under 10 minutes old" (1.5.0 only) reported a commit typed in
-  a terminal as the agent's own. `git pull` is skipped, since what it brings was written
-  elsewhere. A merge is diffed against its first parent
+  a terminal as the agent's own. What a `git pull` brings is skipped, since it was written
+  elsewhere. A merge is diffed against its first parent. A page whose `verified_at` a
+  later commit of the same call moved is settled and not named
+
+> ⚠️ Do not skip a call because its command contains `git pull`. 1.6.0 to 1.13.1 did, and
+> agents that chain pull, commit and push never heard anything: in gwiroman all 30 commit
+> calls from 2026-12-17 to 12-30, and 8 pages went stale. Silence looks the same as
+> "nothing to say", so nobody noticed for weeks. Judge each commit by its reflog entry.
+
+- Two sessions can share one checkout, and a long command in one sees the other's commits
+  move HEAD. For a command that runs no git itself, the hook stays silent if another git
+  call was under way (`docs-git-<hash>` in the temp dir). Two overlapping calls that both
+  run git are still both told
+
 - It names pages a commit **edited without moving `verified_at`** (1.9.0), docs-only
   commits included. In gwiroman, 67 of 92 page-touching commits did exactly that and 31
   of 33 pages read stale while their prose was current. An edit that moves
@@ -106,7 +119,7 @@ code is touched, and usually it is not, so the ⚠️ lines come to the edit ins
 - The session hook resolves the repository root with git, like the other two. Before
   1.5.0 it used the folder the session was opened in, so a session opened in a subfolder
   of a repo with a wiki at the root was silent
-- The commit hook owns `pages_for()` (`plugin/hooks/docs-after-commit.py:40`),
+- The commit hook owns `pages_for()` (`plugin/hooks/docs-after-commit.py:82`),
   the prefix match from changed paths to `sources[].code`. the edit hook imports
   it from the sibling file rather than copying it
 - The edit hook makes **no git calls**: edits are far more frequent than commits.

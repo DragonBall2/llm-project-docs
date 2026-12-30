@@ -5,7 +5,7 @@ created: 2026-09-24
 updated: 2026-11-01
 sources:
   - code: plugin/hooks/
-verified_at: 61b6f78
+verified_at: b0f7067
 ---
 
 # Decision: hooks point, they do not fix
