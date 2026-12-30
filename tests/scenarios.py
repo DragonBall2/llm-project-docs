@@ -42,7 +42,7 @@ def git(cwd, *a, **k):
 
 
 def hook(script, payload, env_extra=None):
-    env = {**os.environ, "CLAUDE_PLUGIN_DATA": str(DATA), **(env_extra or {})}
+    env = {**os.environ, "CLAUDE_PLUGIN_DATA": str(DATA), "TMPDIR": str(TMP), **(env_extra or {})}
     t = time.perf_counter()
     r = subprocess.run([sys.executable, str(script)], input=json.dumps(payload),
                        capture_output=True, text=True, env=env)
@@ -255,6 +255,61 @@ def commit_hook():
     ctx, ms, rc = bash(empty, "git commit -m x")
     record(A, "repo with no commits yet", ctx == "" and rc == 0, "", ms, ctx)
 
+    # Chained with a pull, several commits at once, two sessions in one checkout.
+    up = TMP / "c-up.git"; sh(TMP, "git", "init", "-q", "--bare", "-b", "main", str(up))
+    p = new_repo("c-pull")
+    page(p, "subsystems", "app", ["src/app.py"], "App."); page(p, "subsystems", "db", ["src/db.py"], "Db.")
+    git(p, "add", "-A"); git(p, "commit", "-qm", "pages")
+    git(p, "remote", "add", "origin", str(up)); git(p, "push", "-q", "-u", "origin", "main")
+    mate = TMP / "c-mate"; sh(TMP, "git", "clone", "-q", str(up), str(mate))
+
+    def real(cmd, **k):  # the command itself, not a stand-in: the reflog must be the real one
+        return bash(p, cmd, lambda: sh(p, "bash", "-c", cmd), **k)
+
+    def mate_pushes(n):
+        write(mate, "src/db.py", f"z = {n}0\n")
+        git(mate, "pull", "-q", "--rebase", "--autostash"); git(mate, "commit", "-qam", f"mate {n}"); git(mate, "push", "-q")
+
+    mate_pushes(1)
+    ctx, ms, rc = real("git pull -q --rebase; echo 'x = 10' > src/app.py; git commit -qam feat && git push -q")
+    record(A, "pull && commit && push in one command", "[[app]]" in ctx and "[[db]]" not in ctx,
+           "own commit named, the teammate's not", ms, ctx)
+    ctx, ms, rc = bash(p, "git pull -q --rebase", lambda: (mate_pushes(2), git(p, "pull", "-q", "--rebase")))
+    record(A, "pull alone, teammate's commit made just now", ctx == "", "", ms, ctx)
+    ctx, ms, rc = bash(p, "git commit -qam a; git pull -q --rebase; git push -q", lambda: (
+        mate_pushes(3), sh(p, "bash", "-c", "echo 'x = 11' > src/app.py; git commit -qam a; git pull -q --rebase; git push -q")))
+    head = git(p, "rev-parse", "--short", "HEAD").stdout.strip()
+    record(A, "commit, then pull --rebase rewrites it", "[[app]]" in ctx and "[[db]]" not in ctx and f"`verified_at` to {head}" in ctx,
+           "verified_at target is the sha that survives", ms, ctx)
+    ctx, ms, rc = bash(p, "git commit -qam m; git pull -q --no-rebase --no-edit; git push -q", lambda: (
+        mate_pushes(4), sh(p, "bash", "-c", "echo 'x = 12' > src/app.py; git commit -qam m; git pull -q --no-rebase --no-edit; git push -q")))
+    record(A, "commit, then a merging pull", "[[app]]" in ctx and "[[db]]" not in ctx, "", ms, ctx)
+
+    three = ("echo 'x = 20' > src/app.py; git commit -qam feat; echo v2 > README.md; git commit -qam version; "
+             "echo row >> docs/log.md; git commit -qam 'docs row'")
+    ctx, ms, rc = real(three)
+    record(A, "code, version, docs row: three commits", "[[app]]" in ctx and "docs: commits " in ctx,
+           "not only the last one", ms, ctx)
+    ctx, ms, rc = real("echo 'x = 21' > src/app.py; git commit -qam feat; "
+                       "sed -i \"s/^verified_at: .*/verified_at: $(git rev-parse --short HEAD)/\" docs/subsystems/app.md; git commit -qam docs")
+    record(A, "code commit, then its page verified, same call", ctx == "", "already done: nothing to say", ms, ctx)
+
+    _n[0] += 1
+    long = {"cwd": str(p), "session_id": "tester", "tool_name": "Bash", "tool_use_id": f"toolu_scen{_n[0]}",
+            "tool_input": {"command": "adb shell am start; sleep 60"}}
+    hook(H_COMMIT, {**long, "hook_event_name": "PreToolUse"})
+    ctx, ms, rc = real("echo 'x = 22' > src/app.py; git commit -qam feat", session="author")
+    r2, ms = hook(H_COMMIT, {**long, "hook_event_name": "PostToolUse"})
+    record(A, "commit made by another session meanwhile", "[[app]]" in ctx and r2.stdout.strip() == "",
+           "told to its author only", ms, r2.stdout)
+    _n[0] += 1
+    author = {**long, "session_id": "author", "tool_use_id": f"toolu_scen{_n[0]}", "tool_input": {"command": "git commit -qam y; make build"}}
+    hook(H_COMMIT, {**author, "hook_event_name": "PreToolUse"})
+    time.sleep(1.1)
+    ctx, ms, rc = bash(p, "adb shell input tap 1 1", lambda: (write(p, "src/app.py", "x = 23\n"), git(p, "commit", "-qam", "y")), session="tester")
+    r2, _ = hook(H_COMMIT, {**author, "hook_event_name": "PostToolUse"})
+    record(A, "...while the author's command is still running", ctx == "" and "[[app]]" in r2.stdout, "", ms, ctx)
+
     # no PreToolUse record: e.g. the plugin was updated mid-session
     _n[0] += 1
     write(r, "src/app.py", "x = 8\n"); git(r, "commit", "-qam", "no pre")
@@ -291,6 +346,13 @@ def release_and_drift():
     record(A, "second declared pattern", "/docs-sync is due" in ctx, "", ms, ctx)
     ctx, ms, rc = bash(r, "docker compose ps")
     record(A, "similar but undeclared command", ctx == "", "", ms, ctx)
+    for name, c2 in (("commit message names the release command", 'git commit -qm "docs: fastlane upload notes" --allow-empty'),
+                     ("heredoc body names it", "git commit -q --allow-empty -F - <<'EOF'\nrelease-commands: fastlane|docker\nEOF"),
+                     ("echo names it", 'echo "run fastlane beta later"')):
+        ctx, ms, rc = bash(r, c2)
+        record(A, name, "release or deploy" not in ctx, "text the command carries is not a command that ran", ms, ctx)
+    ctx, ms, rc = bash(r, 'ssh oracle "cd app && docker compose -f x.yml up -d"')
+    record(A, "deploy inside an ssh string still counts", "/docs-sync is due" in ctx, "", ms, ctx)
     plain = new_repo("m-norel")
     ctx, ms, rc = bash(plain, "bundle exec fastlane beta")
     record(A, "release-commands left empty", ctx == "", "nothing declared, nothing said", ms, ctx)
