@@ -54,6 +54,7 @@ About to touch the linter: [[lint]] then [[testing]]. About to ship: [[release]]
 /docs-lint     integrity check (orphans, broken links, broken sources, stale, unverified)
 /docs-query    ask the docs. If it is not there, the answer says so
 /docs-status   commits not yet reflected, stale pages, recent work
+/docs-harvest  what the conversations know and the docs do not (this repository only, a trial)
 ```
 
 Every page carries `verified_at`, the commit it was checked against. Change code, run

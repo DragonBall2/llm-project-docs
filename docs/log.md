@@ -267,3 +267,14 @@ Portal CSV 2026-10-29 to 2026-11-27, data through 2026-11-25.
 - Installs 643 in 30 days (about 21 a day), cumulative 1,915 by 1,820 accounts.
   0 uninstalls, 130 disables, 0 errors in 228,224 loads
 - Only 1.12.0 in the version table: the directory refused 1.13.x (see [[release]])
+
+## [2026-12-30] harvest | through 2026-12-30T14:07
+
+First harvest, by hand, from the conversation since 2026-09-24. Agent answers were partly
+read by keyword and summary, so some candidates may be missing. It became `/docs-harvest`
+(this repository only, `tools/transcript_text.py` reads the transcript).
+
+- 8 new facts proposed, 6 taken; 4 wrong statements found and fixed in [[release]],
+  [[scaffold]] and [[hooks]]
+- Not taken: keeping the name "docs" rather than "wiki" (the agent's opinion, not decided);
+  that a wiki of everyday conversation is out of scope for this plugin
