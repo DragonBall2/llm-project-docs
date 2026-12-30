@@ -5,7 +5,7 @@ created: 2026-12-30
 updated: 2026-12-30
 sources:
   - code: PRIVACY.md
-verified_at: 066cbea
+verified_at: d45d363
 ---
 
 # Decision: no telemetry

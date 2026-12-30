@@ -278,3 +278,17 @@ read by keyword and summary, so some candidates may be missing. It became `/docs
   [[scaffold]] and [[hooks]]
 - Not taken: keeping the name "docs" rather than "wiki" (the agent's opinion, not decided);
   that a wiki of everyday conversation is out of scope for this plugin
+
+## [2026-12-30] plugin | 1.13.2, commits chained with git pull are reported again
+
+Re-measuring gwiroman (`tools/wiki_health.py --since 2026-12-17`): 4 of 105 code changes
+followed by their page, stale 0 -> 8 in two weeks. Its session transcripts showed why: all
+30 commit calls also ran `git pull`, and the commit hook skipped any such command.
+
+- Fixed with the reflog; every commit of a call is reported, not the last alone; another
+  session sharing the checkout is no longer told (see [[hooks]])
+- Also: a release command named in a commit message or heredoc no longer counts as a release
+- This corrects the December diagnosis, which blamed broad sources and ignored notices. It
+  is not the whole story: in November most commit calls chained a pull too, and pages
+  still followed 72% of the time
+- Reaches GitHub-marketplace installs only; directory users stay on 1.12.0
